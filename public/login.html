@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Masuk</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <div class="header">
+        <div class="logo"></div>
+        <div>
+          <h1>Masuk ke Aplikasi</h1>
+          <p class="muted">Silakan login untuk melanjutkan</p>
+        </div>
+      </div>
+
+      <form id="loginForm" novalidate>
+        <div class="field">
+          <label for="email">Email</label>
+          <div class="input">
+            <input id="email" type="email" placeholder="nama@contoh.com" autocomplete="email" required />
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="row">
+            <label for="password">Password</label>
+            <!-- gunakan button untuk aksesibilitas -->
+            <button type="button" id="togglePass" class="eye" aria-controls="password" aria-pressed="false">Tampilkan</button>
+          </div>
+          <div class="input">
+            <input id="password" type="password" placeholder="••••••••" autocomplete="current-password" required />
+          </div>
+        </div>
+
+        <div class="actions">
+          <button id="loginBtn" class="btn" type="submit">Masuk</button>
+          <button class="btn secondary" type="button" onclick="window.location.href='/register.html'">Buat akun</button>
+        </div>
+
+        <div id="err" class="error" role="alert" aria-live="polite"></div>
+        <p class="notice">Dengan masuk, kamu menyetujui ketentuan layanan.</p>
+      </form>
+    </div>
+
+    <div class="footer">© 2025 Brute Force Detection | Nailatul Amalia</div>
+  </div>
+
+  <script type="module">
+    import { auth } from "/js/firebase-config.js";
+    import { loginWithEmail, redirectIfAuthenticated } from "/js/auth.js";
+    import { setPersistence, browserLocalPersistence, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+
+    // Kalau sudah login, langsung ke dashboard
+    redirectIfAuthenticated("/dashboard.html");
+
+    // --- setPersistence menggunakan async IIFE supaya tidak ada top-level await ---
+    (async () => {
+      try {
+        await setPersistence(auth, browserLocalPersistence);
+      } catch (e) {
+        console.warn("Set persistence gagal:", e);
+      }
+    })();
+
+    const form   = document.getElementById("loginForm");
+    const emailI = document.getElementById("email");
+    const passI  = document.getElementById("password");
+    const toggle = document.getElementById("togglePass");
+    const err    = document.getElementById("err");
+    const btn    = document.getElementById("loginBtn");
+
+    // ---- Brute-force basic lock (client side) ----
+    let attempts = Number(localStorage.getItem("login_attempts") || 0);
+    const MAX_ATTEMPTS = 3;
+    const LOCK_TIME = 30; // detik
+    let countdownTimer = null;
+
+    function getNowSec(){ return Math.floor(Date.now() / 1000); }
+    function getLockUntil(){ return Number(localStorage.getItem("lock_until") || 0); }
+
+    function setLocked(seconds){
+      const unlockTs = getNowSec() + seconds;
+      localStorage.setItem("lock_until", String(unlockTs));
+      startLockCountdown(seconds);
+    }
+
+    // Saat load, cek apakah terkunci
+    const lockUntil = getLockUntil();
+    if (lockUntil > getNowSec()) {
+      startLockCountdown(lockUntil - getNowSec());
+    }
+
+    toggle.addEventListener("click", () => {
+      const isPassword = passI.type === "password";
+      passI.type = isPassword ? "text" : "password";
+      toggle.textContent = isPassword ? "Sembunyikan" : "Tampilkan";
+      toggle.setAttribute("aria-pressed", String(isPassword));
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      err.textContent = "";
+
+      // Jangan proses bila sedang terkunci
+      if (btn.disabled) return;
+      if (getLockUntil() > getNowSec()) {
+        // safety double-check
+        return;
+      }
+
+      const email = emailI.value.trim();
+      const password = passI.value;
+
+      if (!email || !password) {
+        err.textContent = "Email dan password wajib diisi.";
+        return;
+      }
+
+      btn.disabled = true;
+      const prev = btn.textContent;
+      btn.textContent = "Memproses...";
+
+      try {
+        await loginWithEmail({ email, password });
+        // sukses, akan redirect oleh onAuthStateChanged
+      } catch (e) {
+        attempts += 1;
+        localStorage.setItem("login_attempts", String(attempts));
+
+        if (attempts >= MAX_ATTEMPTS) {
+          setLocked(LOCK_TIME);
+          err.textContent = `Terlalu banyak percobaan salah. Tunggu ${LOCK_TIME} detik sebelum mencoba lagi.`;
+          return; // tombol akan diaktifkan oleh countdown selesai
+        } else {
+          const sisa = MAX_ATTEMPTS - attempts;
+          err.textContent = `Email atau password salah. (${sisa} percobaan tersisa)`;
+          btn.disabled = false;
+          btn.textContent = prev;
+        }
+      }
+    });
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        localStorage.removeItem("login_attempts");
+        localStorage.removeItem("lock_until");
+        window.location.replace("/dashboard.html");
+      }
+    });
+
+    function startLockCountdown(seconds) {
+      // Bersihkan countdown sebelumnya
+      if (countdownTimer) clearInterval(countdownTimer);
+      btn.disabled = true;
+      let counter = seconds;
+      err.textContent = `Terlalu banyak percobaan salah. Tunggu ${counter} detik...`;
+      btn.textContent = `Tunggu ${counter}s`;
+
+      countdownTimer = setInterval(() => {
+        counter -= 1;
+        if (counter <= 0) {
+          clearInterval(countdownTimer);
+          countdownTimer = null;
+          btn.disabled = false;
+          btn.textContent = "Masuk";
+          err.textContent = "";
+          localStorage.removeItem("login_attempts");
+          localStorage.removeItem("lock_until");
+          attempts = 0;
+        } else {
+          btn.textContent = `Tunggu ${counter}s`;
+          err.textContent = `Terlalu banyak percobaan salah. Tunggu ${counter} detik...`;
+        }
+      }, 1000);
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Daftar</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <div class="header">
+        <div class="logo"></div>
+        <div>
+          <h1>Buat Akun Baru</h1>
+          <p class="muted">Gratis dan cepat, cukup email & password</p>
+        </div>
+      </div>
+
+      <form id="registerForm">
+        <div class="field">
+          <label for="name">Nama (opsional)</label>
+          <div class="input"><input id="name" type="text" placeholder="Nama panggilan" autocomplete="name" /></div>
+        </div>
+        <div class="field">
+          <label for="email">Email</label>
+          <div class="input"><input id="email" type="email" placeholder="nama@contoh.com" autocomplete="email" required /></div>
+        </div>
+        <div class="field">
+          <div class="row">
+            <label for="password">Password</label>
+            <button type="button" id="togglePass" class="eye" aria-controls="password" aria-pressed="false">Tampilkan</button>
+          </div>
+          <div class="input"><input id="password" type="password" placeholder="Min. 6 karakter" autocomplete="new-password" required /></div>
+        </div>
+        <div class="actions">
+          <button class="btn" type="submit">Daftar</button>
+          <button class="btn secondary" type="button" onclick="window.location.href='/login.html'">Sudah punya akun</button>
+        </div>
+        <div id="err" class="error" role="alert" aria-live="polite"></div>
+        <p class="notice">Dengan mendaftar, kamu menyetujui syarat & kebijakan privasi.</p>
+      </form>
+    </div>
+    <div class="footer">Sudah punya akun? <a href="/login.html">Masuk</a></div>
+  </div>
+
+  <script type="module">
+    import { registerWithEmail, redirectIfAuthenticated } from "/js/auth.js";
+
+    const form = document.getElementById("registerForm");
+    const err = document.getElementById("err");
+    const pass = document.getElementById("password");
+    const toggle = document.getElementById("togglePass");
+
+    toggle.addEventListener("click", () => {
+      const isPassword = pass.type === "password";
+      pass.type = isPassword ? "text" : "password";
+      toggle.textContent = isPassword ? "Sembunyikan" : "Tampilkan";
+      toggle.setAttribute("aria-pressed", String(isPassword));
+    });
+
+    redirectIfAuthenticated("/dashboard.html");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault(); err.textContent = "";
+      const displayName = (document.getElementById("name").value || "").trim();
+      const email = (document.getElementById("email").value || "").trim();
+      const password = pass.value;
+
+      try {
+        await registerWithEmail({ email, password, displayName });
+        window.location.replace("/login.html");
+      } catch (e) {
+        err.textContent = mapAuthError(e);
+      }
+    });
+
+    function mapAuthError(e){
+      const code = e?.code || e?.message || "";
+      if(code.includes("email-already-in-use")) return "Email sudah terdaftar.";
+      if(code.includes("weak-password") || code.includes("Password minimal")) return "Password minimal 6 karakter.";
+      return e?.message || "Gagal registrasi.";
+    }
+  </script>
+</body>
+</html>

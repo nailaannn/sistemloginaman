@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Brute Force Detection App</title>
+<link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+<div class="container">
+<div class="card" style="text-align:center;">
+<div class="logo" style="margin:0 auto 16px auto;"></div>
+<h1>Brute Force Detection</h1>
+
+
+<div class="actions" style="margin-top:24px;">
+<button class="btn" onclick="window.location.href='/login.html'">Masuk</button>
+<button class="btn secondary" onclick="window.location.href='/register.html'">Daftar</button>
+</div>
+</div>
+
+
+<div class="footer">© 2025 Brute Force Detection | Nailatul Amalia</div>
+</div>
+
+
+<script type="module">
+import { redirectIfAuthenticated } from "/js/auth.js";
+// Jika sudah login, langsung ke dashboard (path diperbaiki)
+redirectIfAuthenticated("/dashboard.html");
+</script>
+</body>
+</html>

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dashboard</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    .spinner{width:18px;height:18px;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:spin .9s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <div class="header">
+        <div class="logo"></div>
+        <div>
+          <h1>Dashboard</h1>
+          <p class="muted">Area privat — hanya untuk pengguna terautentikasi</p>
+        </div>
+      </div>
+
+      <div class="welcome" id="welcomeBox">
+        <span class="badge" id="onlineBadge">MEMUAT</span>
+        <div>
+          <div id="greet" style="font-weight:600">Memuat user…</div>
+          <div class="muted" id="subtext">Menyiapkan data akun</div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="logoutBtn" class="btn secondary">Logout</button>
+      </div>
+      <div class="error" id="err"></div>
+
+      <div class="footer">Butuh halaman lain? <a href="/login.html">Kembali ke Login</a></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { auth } from "/js/firebase-config.js";
+    import { logout } from "/js/auth.js";
+    import {
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+
+    const greet   = document.getElementById("greet");
+    const subtext = document.getElementById("subtext");
+    const badge   = document.getElementById("onlineBadge");
+    const errBox  = document.getElementById("err");
+    const btn     = document.getElementById("logoutBtn");
+
+    // Saat halaman baru dibuka, kunci UI dulu
+    setLoading(true);
+
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      // Pastikan kita hanya ambil keputusan setelah state pertama diterima
+      if (!user) {
+        // Tidak ada user → kembali ke login
+        window.location.replace("/login.html");
+        return;
+      }
+
+      // Ada user → isi UI
+      const name = user.displayName || user.email || "Pengguna";
+      greet.textContent = `Halo, ${name}!`;
+      subtext.textContent = "Anda telah berhasil masuk ke area dashboard.";
+
+      badge.textContent = "ONLINE";
+      setLoading(false);
+    });
+
+    // Logout dengan penanganan error
+    btn.addEventListener("click", async () => {
+      errBox.textContent = "";
+      btn.disabled = true;
+      const prevHTML = btn.innerHTML;
+      btn.innerHTML = `<span class="spinner" aria-hidden="true"></span> &nbsp;Keluar...`;
+      try {
+        await logout();
+      } catch (e) {
+        errBox.textContent = (e && e.message) ? e.message : "Gagal logout.";
+        btn.disabled = false;
+        btn.innerHTML = prevHTML;
+        return;
+      } finally {
+        // hentikan listener agar tidak memicu callback setelah pindah halaman
+        unsubscribe && unsubscribe();
+      }
+      window.location.replace("/login.html");
+    });
+
+    function setLoading(loading){
+      if(loading){
+        badge.textContent = "MEMUAT";
+        subtext.textContent = "Menyiapkan data akun";
+        btn.disabled = true;
+      }else{
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
